@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hydra — Controle seu consumo de água</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --cyan: #00C9FF;
+      --cyan-light: #80E8FF;
+      --blue-dark: #0D1B2A;
+      --blue-mid: #1B3A5C;
+      --warn: #FFC857;
+      --success: #22D37A;
+    }
+    * { font-family: 'Outfit', sans-serif; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    body {
+      background-color: var(--blue-dark);
+      color: #F0F8FF;
+      min-height: 100vh;
+    }
+
+    /* ── Animated water background ── */
+    .water-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .wave {
+      position: absolute;
+      bottom: -60px;
+      width: 200%;
+      height: 220px;
+      background: radial-gradient(ellipse at center, rgba(0,201,255,0.08) 0%, transparent 70%);
+      border-radius: 50%;
+      animation: wave-move 8s ease-in-out infinite;
+    }
+    .wave:nth-child(2) { animation-delay: -3s; bottom: -80px; opacity: 0.5; }
+    .wave:nth-child(3) { animation-delay: -6s; bottom: -100px; opacity: 0.3; }
+    @keyframes wave-move {
+      0%, 100% { transform: translateX(-30%) scaleY(1); }
+      50%       { transform: translateX(0%)   scaleY(1.15); }
+    }
+
+    /* ── Glow ring ── */
+    .glow-ring {
+      box-shadow: 0 0 60px rgba(0,201,255,0.25), 0 0 120px rgba(0,201,255,0.08);
+      border: 1.5px solid rgba(0,201,255,0.3);
+    }
+
+    /* ── Gradient text ── */
+    .text-gradient {
+      background: linear-gradient(135deg, var(--cyan) 0%, var(--cyan-light) 60%, #ffffff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* ── Code block ── */
+    .code-block {
+      background: rgba(0,0,0,0.5);
+      border: 1px solid rgba(0,201,255,0.2);
+      border-left: 3px solid var(--cyan);
+    }
+
+    /* ── Badge ── */
+    .badge {
+      background: rgba(0,201,255,0.12);
+      border: 1px solid rgba(0,201,255,0.25);
+      color: var(--cyan-light);
+    }
+
+    /* ── Card hover ── */
+    .feature-card {
+      background: rgba(27,58,92,0.5);
+      border: 1px solid rgba(0,201,255,0.15);
+      transition: border-color 0.3s, transform 0.3s, box-shadow 0.3s;
+      backdrop-filter: blur(8px);
+    }
+    .feature-card:hover {
+      border-color: rgba(0,201,255,0.5);
+      transform: translateY(-4px);
+      box-shadow: 0 12px 40px rgba(0,201,255,0.1);
+    }
+
+    /* ── Step number ── */
+    .step-num {
+      background: linear-gradient(135deg, var(--cyan), #0090c0);
+      color: var(--blue-dark);
+      font-weight: 900;
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+
+    /* ── Scroll reveal ── */
+    .reveal {
+      opacity: 0;
+      transform: translateY(28px);
+      transition: opacity 0.7s ease, transform 0.7s ease;
+    }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ── Endpoint pill ── */
+    .method-get  { background: rgba(34,211,122,0.15); color: #22D37A; border: 1px solid rgba(34,211,122,0.3); }
+    .method-post { background: rgba(255,200,87,0.15);  color: #FFC857; border: 1px solid rgba(255,200,87,0.3); }
+
+    /* ── Water progress bar ── */
+    .progress-bar {
+      background: rgba(27,58,92,0.8);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--cyan), var(--cyan-light));
+      transition: width 1.5s cubic-bezier(0.23,1,0.32,1);
+    }
+
+    /* ── Button ── */
+    .btn-primary {
+      background: linear-gradient(135deg, var(--cyan) 0%, #0090c0 100%);
+      color: var(--blue-dark);
+      font-weight: 700;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+
+    /* ── Nav ── */
+    nav { backdrop-filter: blur(16px); }
+  </style>
+</head>
+<body>
+
+<!-- Water animated bg -->
+<div class="water-bg" aria-hidden="true">
+  <div class="wave"></div>
+  <div class="wave"></div>
+  <div class="wave"></div>
+</div>
+
+<!-- ────────────────── NAV ────────────────── -->
+<nav class="fixed top-0 inset-x-0 z-50 border-b border-white/5 bg-[#0D1B2A]/80">
+  <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <span class="text-2xl">💧</span>
+      <span class="text-xl font-bold text-gradient">Hydra</span>
+    </div>
+    <div class="hidden md:flex items-center gap-8 text-sm text-[#8BAABF]">
+      <a href="#sobre"    class="hover:text-white transition-colors">Sobre</a>
+      <a href="#features" class="hover:text-white transition-colors">Recursos</a>
+      <a href="#api"      class="hover:text-white transition-colors">API</a>
+      <a href="#start"    class="hover:text-white transition-colors">Como usar</a>
+    </div>
+    <a href="#start" class="btn-primary px-5 py-2 rounded-full text-sm">Começar →</a>
+  </div>
+</nav>
+
+<!-- ────────────────── HERO ────────────────── -->
+<section id="sobre" class="relative z-10 pt-40 pb-28 px-6 text-center">
+  <div class="max-w-4xl mx-auto">
+    <span class="badge inline-block px-4 py-1.5 rounded-full text-sm font-medium mb-6">
+      💧 Controle de hidratação diária
+    </span>
+    <h1 class="text-6xl md:text-8xl font-black leading-none mb-6 text-gradient">
+      Hydra
+    </h1>
+    <p class="text-xl md:text-2xl text-[#8BAABF] max-w-2xl mx-auto leading-relaxed mb-10">
+      Acompanhe quanto você já bebeu hoje e quantos ml ainda faltam para atingir a sua meta diária de hidratação.
+    </p>
+
+    <!-- Progress demo -->
+    <div class="max-w-md mx-auto mb-10 reveal">
+      <div class="flex justify-between text-sm text-[#8BAABF] mb-2">
+        <span>Consumido hoje</span>
+        <span id="demo-label">1 400 ml / 2 000 ml</span>
+      </div>
+      <div class="progress-bar h-4">
+        <div class="progress-fill" id="demo-bar" style="width:0%"></div>
+      </div>
+      <p class="text-xs text-[#8BAABF] mt-2">🎯 70% da meta — faltam 600 ml</p>
+    </div>
+
+    <div class="flex flex-wrap justify-center gap-4">
+      <a href="#start" class="btn-primary px-8 py-3 rounded-full text-base">
+        Ver instruções
+      </a>
+      <a href="#api" class="border border-[rgba(0,201,255,0.3)] text-[var(--cyan)] px-8 py-3 rounded-full text-base hover:bg-[rgba(0,201,255,0.05)] transition-colors">
+        Explorar API
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- ────────────────── STATS ────────────────── -->
+<section class="relative z-10 py-12 border-y border-white/5">
+  <div class="max-w-6xl mx-auto px-6 grid grid-cols-2 md:grid-cols-4 gap-8 text-center reveal">
+    <div>
+      <p class="text-4xl font-black text-gradient">2 L</p>
+      <p class="text-sm text-[#8BAABF] mt-1">Meta padrão/dia</p>
+    </div>
+    <div>
+      <p class="text-4xl font-black text-gradient">4</p>
+      <p class="text-sm text-[#8BAABF] mt-1">Endpoints REST</p>
+    </div>
+    <div>
+      <p class="text-4xl font-black text-gradient">Flask</p>
+      <p class="text-sm text-[#8BAABF] mt-1">Backend</p>
+    </div>
+    <div>
+      <p class="text-4xl font-black text-gradient">Flet</p>
+      <p class="text-sm text-[#8BAABF] mt-1">Frontend</p>
+    </div>
+  </div>
+</section>
+
+<!-- ────────────────── FEATURES ────────────────── -->
+<section id="features" class="relative z-10 py-28 px-6">
+  <div class="max-w-6xl mx-auto">
+    <div class="text-center mb-16 reveal">
+      <p class="text-[var(--cyan)] text-sm font-semibold tracking-widest uppercase mb-3">Recursos</p>
+      <h2 class="text-4xl md:text-5xl font-black">O que o Hydra oferece</h2>
+    </div>
+    <div class="grid md:grid-cols-3 gap-6">
+      <!-- Card 1 -->
+      <div class="feature-card rounded-2xl p-7 reveal">
+        <div class="text-4xl mb-4">💧</div>
+        <h3 class="text-xl font-bold mb-2">Registro de consumo</h3>
+        <p class="text-[#8BAABF] text-sm leading-relaxed">Adicione cada copo ou garrafa bebida com quantidade em ml, data e uma observação opcional.</p>
+      </div>
+      <!-- Card 2 -->
+      <div class="feature-card rounded-2xl p-7 reveal">
+        <div class="text-4xl mb-4">🎯</div>
+        <h3 class="text-xl font-bold mb-2">Meta personalizável</h3>
+        <p class="text-[#8BAABF] text-sm leading-relaxed">Configure sua meta diária (padrão 2 000 ml) e veja em tempo real o progresso e o que ainda falta.</p>
+      </div>
+      <!-- Card 3 -->
+      <div class="feature-card rounded-2xl p-7 reveal">
+        <div class="text-4xl mb-4">📊</div>
+        <h3 class="text-xl font-bold mb-2">Resumo diário</h3>
+        <p class="text-[#8BAABF] text-sm leading-relaxed">Visualize total consumido, percentual da meta e histórico completo de registros do dia.</p>
+      </div>
+      <!-- Card 4 -->
+      <div class="feature-card rounded-2xl p-7 reveal">
+        <div class="text-4xl mb-4">📝</div>
+        <h3 class="text-xl font-bold mb-2">Documentação Swagger</h3>
+        <p class="text-[#8BAABF] text-sm leading-relaxed">Todos os endpoints documentados via Flasgger. Acesse <code class="mono text-[var(--cyan)] text-xs">/docs/</code> e teste a API diretamente no browser.</p>
+      </div>
+      <!-- Card 5 -->
+      <div class="feature-card rounded-2xl p-7 reveal">
+        <div class="text-4xl mb-4">🛡️</div>
+        <h3 class="text-xl font-bold mb-2">Validação com Pydantic</h3>
+        <p class="text-[#8BAABF] text-sm leading-relaxed">Dados de entrada validados e tipados com Pydantic v2. Erros claros com campo e mensagem.</p>
+      </div>
+      <!-- Card 6 -->
+      <div class="feature-card rounded-2xl p-7 reveal">
+        <div class="text-4xl mb-4">🖥️</div>
+        <h3 class="text-xl font-bold mb-2">Interface Flet</h3>
+        <p class="text-[#8BAABF] text-sm leading-relaxed">Frontend desktop em Python com Flet: formulário, histórico e feedback visual em tempo real.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ────────────────── API ────────────────── -->
+<section id="api" class="relative z-10 py-28 px-6 border-t border-white/5">
+  <div class="max-w-4xl mx-auto">
+    <div class="text-center mb-16 reveal">
+      <p class="text-[var(--cyan)] text-sm font-semibold tracking-widest uppercase mb-3">Endpoints</p>
+      <h2 class="text-4xl md:text-5xl font-black">API REST</h2>
+    </div>
+
+    <div class="space-y-4">
+      <!-- GET intakes -->
+      <div class="feature-card rounded-xl p-6 reveal">
+        <div class="flex flex-wrap items-center gap-3 mb-3">
+          <span class="method-get mono text-xs font-bold px-3 py-1 rounded-full">GET</span>
+          <code class="mono text-[var(--cyan-light)] text-sm">/api/water/intakes</code>
+        </div>
+        <p class="text-[#8BAABF] text-sm">Lista todos os registros de consumo cadastrados, do mais recente ao mais antigo.</p>
+      </div>
+      <!-- GET summary -->
+      <div class="feature-card rounded-xl p-6 reveal">
+        <div class="flex flex-wrap items-center gap-3 mb-3">
+          <span class="method-get mono text-xs font-bold px-3 py-1 rounded-full">GET</span>
+          <code class="mono text-[var(--cyan-light)] text-sm">/api/water/summary?date=YYYY-MM-DD</code>
+        </div>
+        <p class="text-[#8BAABF] text-sm">Resumo diário: total consumido, meta, percentual e se a meta foi atingida.</p>
+      </div>
+      <!-- POST intake -->
+      <div class="feature-card rounded-xl p-6 reveal">
+        <div class="flex flex-wrap items-center gap-3 mb-3">
+          <span class="method-post mono text-xs font-bold px-3 py-1 rounded-full">POST</span>
+          <code class="mono text-[var(--cyan-light)] text-sm">/api/water/intake</code>
+        </div>
+        <p class="text-[#8BAABF] text-sm mb-3">Registra um novo consumo de água. Validado com Pydantic.</p>
+        <div class="code-block rounded-lg p-4 mono text-xs text-[#8BAABF]">
+          <span class="text-[var(--success)]">// Payload</span><br />
+          {<br />
+          &nbsp;&nbsp;<span class="text-[var(--cyan)]">"amount_ml"</span>: <span class="text-[var(--warn)]">300</span>, &nbsp;&nbsp;<span class="text-[#8BAABF]">// obrigatório · 1–5000</span><br />
+          &nbsp;&nbsp;<span class="text-[var(--cyan)]">"date"</span>: <span class="text-[var(--warn)]">"2024-06-01"</span>, &nbsp;<span class="text-[#8BAABF]">// opcional</span><br />
+          &nbsp;&nbsp;<span class="text-[var(--cyan)]">"note"</span>: <span class="text-[var(--warn)]">"Após o café"</span> &nbsp;<span class="text-[#8BAABF]">// opcional</span><br />
+          }
+        </div>
+      </div>
+      <!-- POST goal -->
+      <div class="feature-card rounded-xl p-6 reveal">
+        <div class="flex flex-wrap items-center gap-3 mb-3">
+          <span class="method-post mono text-xs font-bold px-3 py-1 rounded-full">POST</span>
+          <code class="mono text-[var(--cyan-light)] text-sm">/api/water/goal</code>
+        </div>
+        <p class="text-[#8BAABF] text-sm mb-3">Atualiza a meta diária de consumo de água.</p>
+        <div class="code-block rounded-lg p-4 mono text-xs text-[#8BAABF]">
+          { <span class="text-[var(--cyan)]">"goal_ml"</span>: <span class="text-[var(--warn)]">2500</span> } &nbsp;<span class="text-[#8BAABF]">// 500–10 000</span>
+        </div>
+      </div>
+    </div>
+
+    <p class="text-center text-[#8BAABF] text-sm mt-8 reveal">
+      Documentação interativa disponível em
+      <code class="mono text-[var(--cyan)] bg-[rgba(0,201,255,0.08)] px-2 py-0.5 rounded">http://localhost:5000/docs/</code>
+    </p>
+  </div>
+</section>
+
+<!-- ────────────────── HOW TO RUN ────────────────── -->
+<section id="start" class="relative z-10 py-28 px-6 border-t border-white/5">
+  <div class="max-w-4xl mx-auto">
+    <div class="text-center mb-16 reveal">
+      <p class="text-[var(--cyan)] text-sm font-semibold tracking-widest uppercase mb-3">Execução</p>
+      <h2 class="text-4xl md:text-5xl font-black">Como rodar o projeto</h2>
+    </div>
+
+    <!-- Pre-req -->
+    <div class="feature-card rounded-2xl p-8 mb-8 reveal">
+      <h3 class="text-xl font-bold mb-4">📋 Pré-requisitos</h3>
+      <ul class="space-y-2 text-[#8BAABF] text-sm">
+        <li class="flex items-center gap-2"><span class="text-[var(--success)]">✓</span> Python 3.11+</li>
+        <li class="flex items-center gap-2"><span class="text-[var(--success)]">✓</span> pip</li>
+        <li class="flex items-center gap-2"><span class="text-[var(--success)]">✓</span> Git (opcional)</li>
+      </ul>
+    </div>
+
+    <!-- Steps Backend -->
+    <div class="feature-card rounded-2xl p-8 mb-8 reveal">
+      <h3 class="text-xl font-bold mb-6">🔧 1 — Backend (Flask)</h3>
+      <div class="space-y-5">
+        <div class="flex gap-4">
+          <div class="step-num">1</div>
+          <div class="flex-1">
+            <p class="text-sm text-[#8BAABF] mb-2">Entre na pasta e instale as dependências</p>
+            <div class="code-block rounded-lg p-4 mono text-sm text-[var(--cyan-light)]">
+              cd hydra/backend<br />
+              pip install -r requirements.txt
+            </div>
+          </div>
+        </div>
+        <div class="flex gap-4">
+          <div class="step-num">2</div>
+          <div class="flex-1">
+            <p class="text-sm text-[#8BAABF] mb-2">Inicie o servidor Flask</p>
+            <div class="code-block rounded-lg p-4 mono text-sm text-[var(--cyan-light)]">
+              python app.py
+            </div>
+            <p class="text-xs text-[#8BAABF] mt-2">API rodando em <code class="mono text-[var(--cyan)]">http://localhost:5000</code></p>
+          </div>
+        </div>
+        <div class="flex gap-4">
+          <div class="step-num">3</div>
+          <div class="flex-1">
+            <p class="text-sm text-[#8BAABF] mb-2">Acesse a documentação Swagger</p>
+            <div class="code-block rounded-lg p-4 mono text-sm text-[var(--cyan-light)]">
+              http://localhost:5000/docs/
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Steps Frontend -->
+    <div class="feature-card rounded-2xl p-8 mb-8 reveal">
+      <h3 class="text-xl font-bold mb-6">🖥️ 2 — Frontend (Flet)</h3>
+      <div class="space-y-5">
+        <div class="flex gap-4">
+          <div class="step-num">1</div>
+          <div class="flex-1">
+            <p class="text-sm text-[#8BAABF] mb-2">Abra outro terminal, entre na pasta e instale</p>
+            <div class="code-block rounded-lg p-4 mono text-sm text-[var(--cyan-light)]">
+              cd hydra/frontend<br />
+              pip install -r requirements.txt
+            </div>
+          </div>
+        </div>
+        <div class="flex gap-4">
+          <div class="step-num">2</div>
+          <div class="flex-1">
+            <p class="text-sm text-[#8BAABF] mb-2">Execute o app desktop</p>
+            <div class="code-block rounded-lg p-4 mono text-sm text-[var(--cyan-light)]">
+              python main.py
+            </div>
+            <p class="text-xs text-[#8BAABF] mt-2">⚠️ O backend precisa estar rodando antes.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Landing -->
+    <div class="feature-card rounded-2xl p-8 reveal">
+      <h3 class="text-xl font-bold mb-6">🌐 3 — Landing Page</h3>
+      <div class="flex gap-4">
+        <div class="step-num">1</div>
+        <div class="flex-1">
+          <p class="text-sm text-[#8BAABF] mb-2">Abra diretamente no navegador (não precisa de servidor)</p>
+          <div class="code-block rounded-lg p-4 mono text-sm text-[var(--cyan-light)]">
+            hydra/landing/index.html
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ────────────────── ESTRUTURA ────────────────── -->
+<section class="relative z-10 py-20 px-6 border-t border-white/5">
+  <div class="max-w-4xl mx-auto reveal">
+    <div class="text-center mb-12">
+      <h2 class="text-3xl font-black">🗂️ Estrutura do projeto</h2>
+    </div>
+    <div class="code-block rounded-2xl p-8 mono text-sm leading-loose text-[#8BAABF]">
+      <span class="text-[var(--cyan-light)]">hydra/</span><br />
+      ├── <span class="text-[var(--cyan)]">backend/</span><br />
+      │&nbsp;&nbsp; ├── <span class="text-white">app.py</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="text-[#4a6a80]"># Flask app factory + Swagger</span><br />
+      │&nbsp;&nbsp; ├── blueprints/<br />
+      │&nbsp;&nbsp; │&nbsp;&nbsp; └── <span class="text-white">water.py</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="text-[#4a6a80]"># Blueprint com todos os endpoints</span><br />
+      │&nbsp;&nbsp; ├── models/<br />
+      │&nbsp;&nbsp; │&nbsp;&nbsp; ├── <span class="text-white">schemas.py</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="text-[#4a6a80]"># Pydantic models</span><br />
+      │&nbsp;&nbsp; │&nbsp;&nbsp; └── <span class="text-white">storage.py</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="text-[#4a6a80]"># Armazenamento em memória</span><br />
+      │&nbsp;&nbsp; └── <span class="text-white">requirements.txt</span><br />
+      ├── <span class="text-[var(--cyan)]">frontend/</span><br />
+      │&nbsp;&nbsp; ├── <span class="text-white">main.py</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="text-[#4a6a80]"># App Flet</span><br />
+      │&nbsp;&nbsp; └── <span class="text-white">requirements.txt</span><br />
+      └── <span class="text-[var(--cyan)]">landing/</span><br />
+      &nbsp;&nbsp;&nbsp;&nbsp; └── <span class="text-white">index.html</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="text-[#4a6a80]"># Esta página (Tailwind)</span>
+    </div>
+  </div>
+</section>
+
+<!-- ────────────────── FOOTER ────────────────── -->
+<footer class="relative z-10 py-10 border-t border-white/5 text-center px-6">
+  <p class="text-3xl mb-3">💧</p>
+  <p class="text-[#8BAABF] text-sm">
+    Hydra — Controle seu consumo de água &nbsp;·&nbsp; Flask · Flet · Tailwind CSS
+  </p>
+</footer>
+
+<script>
+  // ── Scroll reveal ──
+  const reveals = document.querySelectorAll('.reveal');
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) { e.target.classList.add('visible'); io.unobserve(e.target); }
+    });
+  }, { threshold: 0.12 });
+  reveals.forEach(el => io.observe(el));
+
+  // ── Demo progress bar animation ──
+  setTimeout(() => {
+    document.getElementById('demo-bar').style.width = '70%';
+  }, 600);
+
+  // ── Stagger reveal delays ──
+  document.querySelectorAll('.feature-card').forEach((card, i) => {
+    card.style.transitionDelay = `${i * 60}ms`;
+  });
+</script>
+</body>
+</html>
